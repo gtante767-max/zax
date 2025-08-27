@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pelacak Nomer By zax dev</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.11.7/bundle/libphonenumber-js.min.js"></script>
+  <meta name="description" content="Web statis untuk meminta dan membagikan lokasi secara sah (dengan izin) serta cek/format nomor telepon." />
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="max-w-3xl mx-auto px-4 pt-10">
+    <h1 class="text-2xl md:text-3xl font-bold tracking-tight">🔒 Berbagi Lokasi dengan Persetujuan</h1>
+    <p class="mt-2 text-sm md:text-base text-slate-600">Alat ini <span class="font-semibold">tidak</span> melacak orang dari nomor. Ia hanya membantu <span class="font-semibold">meminta</span> dan <span class="font-semibold">membagikan</span> lokasi secara <u>legal</u> dan <u>dengan izin</u> menggunakan GPS di ponsel pengguna.</p>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-8">
+    <div class="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+      <!-- Tabs -->
+      <div class="flex gap-2 mb-6">
+        <button id="tab-request" class="tab-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-900 text-white">Minta Lokasi</button>
+        <button id="tab-share" class="tab-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-100">Bagikan Lokasi</button>
+        <button id="tab-number" class="tab-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-100">Cek/Format Nomor</button>
+      </div>
+
+      <!-- Panel: Request Location -->
+      <section id="panel-request" class="space-y-5">
+        <div class="bg-slate-50 rounded-xl p-4">
+          <p class="text-sm text-slate-700">Masukkan nomor WhatsApp Anda. Sistem akan membuat <span class="font-semibold">tautan permintaan lokasi</span>. Kirimkan tautan tersebut ke orang yang ingin Anda mintai lokasinya. Mereka harus menekan tombol "Bagikan Lokasi" di halaman yang sama agar koordinatnya terkirim kembali ke WhatsApp Anda.</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Nomor WhatsApp Anda (E.164)</label>
+            <input id="req-your-number" class="w-full border rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="contoh: +6281234567890" />
+            <p class="mt-1 text-xs text-slate-500">Gunakan format internasional (mis. Indonesia: +62…)</p>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">(Opsional) Nomor WA Penerima</label>
+            <input id="req-target-number" class="w-full border rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="Nomor WA orang yang diminta (untuk kirim link)" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+          <button id="btn-gen-link" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium">Buat Tautan Permintaan</button>
+          <button id="btn-copy-link" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-900 font-medium">Salin Tautan</button>
+          <button id="btn-send-wa" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-900 font-medium">Kirim via WhatsApp</button>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Tautan Permintaan Lokasi</label>
+          <input id="req-link" readonly class="w-full border rounded-xl px-3 py-2 bg-slate-50" />
+          <p class="mt-1 text-xs text-slate-500">Kirim link ini ke orang yang Anda minta—mereka harus membuka link tersebut lalu setujui berbagi lokasi.</p>
+        </div>
+      </section>
+
+      <!-- Panel: Share Location -->
+      <section id="panel-share" class="hidden space-y-5">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+          <p class="text-sm text-emerald-900">Halaman ini akan meminta izin GPS dari perangkat Anda. Data lokasi hanya dipakai untuk membuat tautan Google Maps dan mengirimkannya kembali melalui WhatsApp ke peminta (jika nomornya ada di link).</p>
+        </div>
+
+        <div class="space-y-3">
+          <button id="btn-share-location" class="px-5 py-3 rounded-xl bg-emerald-600 text-white font-semibold">Bagikan Lokasi Saya</button>
+          <div id="share-status" class="text-sm text-slate-600"></div>
+        </div>
+
+        <div id="share-result" class="hidden space-y-2">
+          <div class="p-4 bg-slate-50 rounded-xl">
+            <div class="text-sm">Koordinat</div>
+            <div id="coords" class="font-mono"></div>
+            <a id="maps-link" href="#" target="_blank" class="text-blue-600 underline">Lihat di Google Maps</a>
+            <div id="accuracy" class="text-xs text-slate-500"></div>
+          </div>
+          <div class="flex gap-3 flex-wrap">
+            <button id="btn-copy-coords" class="px-4 py-2 rounded-xl bg-slate-100 font-medium">Salin Koordinat</button>
+            <button id="btn-send-back" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium">Kirim ke Peminta (WA)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel: Number Tools -->
+      <section id="panel-number" class="hidden space-y-5">
+        <div class="bg-slate-50 rounded-xl p-4">
+          <p class="text-sm text-slate-700">Validasi & format nomor telepon (libphonenumber). <em>Tidak</em> mengambil lokasi.</p>
+        </div>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-1">Nomor Telepon</label>
+            <input id="num-input" class="w-full border rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="mis: 0812… atau +62812…" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Negara (ISO)</label>
+            <input id="num-region" class="w-full border rounded-xl px-3 py-2" placeholder="ID, US, etc" value="ID" />
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <button id="btn-validate" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium">Validasi</button>
+          <button id="btn-clear" class="px-4 py-2 rounded-xl bg-slate-100 font-medium">Bersihkan</button>
+        </div>
+        <div id="num-result" class="text-sm whitespace-pre-wrap"></div>
+      </section>
+
+      <hr class="my-8" />
+      <p class="text-xs text-slate-500">Disclaimer: Melacak lokasi orang lain tanpa izin jelas melanggar privasi dan hukum di banyak negara. Gunakan alat ini hanya untuk berbagi lokasi secara sukarela.</p>
+    </div>
+  </main>
+
+  <script>
+    // --- Tab switching ---
+    const panels = {
+      request: document.getElementById('panel-request'),
+      share: document.getElementById('panel-share'),
+      number: document.getElementById('panel-number')
+    };
+    const tabBtns = {
+      request: document.getElementById('tab-request'),
+      share: document.getElementById('tab-share'),
+      number: document.getElementById('tab-number')
+    };
+    function activateTab(key){
+      for(const k of Object.keys(panels)){
+        panels[k].classList.toggle('hidden', k!==key);
+        tabBtns[k].className = 'tab-btn px-4 py-2 rounded-full text-sm font-medium ' + (k===key? 'bg-slate-900 text-white' : 'bg-slate-100');
+      }
+    }
+    tabBtns.request.addEventListener('click', ()=>activateTab('request'));
+    tabBtns.share.addEventListener('click', ()=>activateTab('share'));
+    tabBtns.number.addEventListener('click', ()=>activateTab('number'));
+
+    // --- Helpers ---
+    const parsePhone = (raw, region='ID') => {
+      try{
+        const phone = libphonenumber.parsePhoneNumber(raw, region || 'ID');
+        return phone && phone.isValid() ? phone : null;
+      }catch(e){ return null; }
+    };
+
+    const toE164 = (raw, region='ID') => {
+      const p = parsePhone(raw, region); return p ? p.number : null;
+    };
+
+    const copyText = async (t) => {
+      try { await navigator.clipboard.writeText(t); alert('Tersalin!'); }
+      catch(e){ prompt('Salin manual:', t); }
+    };
+
+    // --- Request link generation ---
+    const yourNumberEl = document.getElementById('req-your-number');
+    const targetNumberEl = document.getElementById('req-target-number');
+    const linkEl = document.getElementById('req-link');
+
+    function buildRequestLink(){
+      const yourE164 = toE164(yourNumberEl.value, 'ID') || toE164(yourNumberEl.value);
+      if(!yourE164){ alert('Nomor WA Anda tidak valid. Gunakan format internasional, mis. +62812…'); return; }
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'share');
+      url.searchParams.set('requester', yourE164.replace('+',''));
+      linkEl.value = url.toString();
+      return url.toString();
+    }
+
+    document.getElementById('btn-gen-link').addEventListener('click', buildRequestLink);
+    document.getElementById('btn-copy-link').addEventListener('click', ()=>{
+      if(!linkEl.value) buildRequestLink();
+      if(linkEl.value) copyText(linkEl.value);
+    });
+    document.getElementById('btn-send-wa').addEventListener('click', ()=>{
+      const link = buildRequestLink();
+      if(!link) return;
+      const to = (toE164(targetNumberEl.value, 'ID') || '').replace('+','');
+      const msg = encodeURIComponent('Hai, boleh bantu bagikan lokasimu lewat link ini? ' + link + '\nTerima kasih!');
+      const wa = 'https://api.whatsapp.com/send?' + (to? ('phone='+to+'&'):'') + 'text=' + msg;
+      window.open(wa, '_blank');
+    });
+
+    // --- Share location flow ---
+    const btnShare = document.getElementById('btn-share-location');
+    const statusEl = document.getElementById('share-status');
+    const resultBox = document.getElementById('share-result');
+    const coordsEl = document.getElementById('coords');
+    const mapsEl = document.getElementById('maps-link');
+    const accEl = document.getElementById('accuracy');
+    const btnCopyCoords = document.getElementById('btn-copy-coords');
+    const btnSendBack = document.getElementById('btn-send-back');
+
+    let lastCoords = null;
+    function requestGeo(){
+      if(!('geolocation' in navigator)){
+        statusEl.textContent = 'Perangkat ini tidak mendukung geolokasi.'; return;
+      }
+      statusEl.textContent = 'Meminta izin lokasi…';
+      navigator.geolocation.getCurrentPosition((pos)=>{
+        const {latitude, longitude, accuracy} = pos.coords;
+        lastCoords = {latitude, longitude, accuracy};
+        coordsEl.textContent = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+        mapsEl.href = `https://maps.google.com/?q=${latitude},${longitude}`;
+        accEl.textContent = `Perkiraan akurasi: ±${Math.round(accuracy)} m`;
+        statusEl.textContent = 'Berhasil mendapat lokasi.';
+        resultBox.classList.remove('hidden');
+      }, (err)=>{
+        statusEl.textContent = 'Gagal mendapat lokasi: ' + err.message;
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    }
+
+    btnShare.addEventListener('click', requestGeo);
+    btnCopyCoords.addEventListener('click', ()=>{
+      if(!lastCoords) return;
+      copyText(`${lastCoords.latitude},${lastCoords.longitude}`);
+    });
+
+    btnSendBack.addEventListener('click', ()=>{
+      if(!lastCoords) return;
+      const params = new URLSearchParams(location.search);
+      const requester = params.get('requester');
+      if(!requester){ alert('Nomor peminta tidak ada di tautan. Kirim manual via aplikasi chat.'); return; }
+      const url = `https://maps.google.com/?q=${lastCoords.latitude},${lastCoords.longitude}`;
+      const msg = encodeURIComponent(`Lokasi saya: ${url}\nAkurasi: ±${Math.round(lastCoords.accuracy)} m`);
+      const wa = `https://api.whatsapp.com/send?phone=${requester}&text=${msg}`;
+      window.open(wa, '_blank');
+    });
+
+    // Auto-switch tab if opened with mode=share
+    (function initFromQuery(){
+      const qs = new URLSearchParams(location.search);
+      const mode = qs.get('mode');
+      if(mode === 'share'){ activateTab('share'); }
+    })();
+
+    // --- Number utilities ---
+    const operatorFromIndoPrefix = (e164) => {
+      // Simple heuristic for Indonesia, not exhaustive
+      const p = e164.replace('+62','');
+      const map = [
+        { name: 'Telkomsel', prefixes: ['811','812','813','821','822','823','851','852','853'] },
+        { name: 'Indosat', prefixes: ['814','815','816','855','856','857','858'] },
+        { name: 'XL Axiata', prefixes: ['817','818','819','859','877','878'] },
+        { name: 'Tri (3)', prefixes: ['895','896','897','898','899'] },
+        { name: 'Smartfren', prefixes: ['881','882','883','884','885','886','887','888','889'] },
+      ];
+      const three = p.slice(0,3);
+      for(const m of map){ if(m.prefixes.includes(three)) return m.name; }
+      return 'Tidak diketahui';
+    };
+
+    const numInput = document.getElementById('num-input');
+    const numRegion = document.getElementById('num-region');
+    const numResult = document.getElementById('num-result');
+    document.getElementById('btn-validate').addEventListener('click', ()=>{
+      const region = (numRegion.value || 'ID').toUpperCase();
+      const phone = parsePhone(numInput.value, region);
+      if(!phone){ numResult.textContent = '❌ Nomor tidak valid untuk wilayah ' + region; return; }
+      const lines = [
+        '✅ Nomor valid',
+        '• E.164: ' + phone.number,
+        '• Internasional: ' + phone.formatInternational(),
+        '• Nasional: ' + phone.formatNational(),
+        '• Tipe: ' + (phone.getType() || 'tidak diketahui')
+      ];
+      if(phone.country === 'ID'){
+        lines.push('• Operator (perkiraan): ' + operatorFromIndoPrefix(phone.number));
+      }
+      numResult.textContent = lines.join('\n');
+    });
+    document.getElementById('btn-clear').addEventListener('click', ()=>{
+      numInput.value=''; numResult.textContent='';
+    });
+  </script>
+</body>
+</html>
